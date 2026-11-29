@@ -10,7 +10,8 @@
  * 처음부터 다시 하려면: 편집기에서 resetAll 실행 (시트는 지우지 않는다).
  */
 var DAY_HEAD = ['날짜', '요일', '종목 수', '세트', '볼륨(kg)', '운동 시간(분)', '스트레칭', '유산소', '기록', '메모', '원본(앱 복원용)'];
-var SET_HEAD = ['날짜', '부위', '종목', '세트', '무게(kg)', '횟수', '볼륨(kg)'];
+var SET_HEAD = ['날짜', '부위', '종목', '세트', '무게(kg)', '횟수', '볼륨(kg)', '운동(초)', '쉬는 시간(초)'];
+var SET_W = [96, 80, 180, 44, 72, 52, 80, 70, 90];
 
 function props_() { return PropertiesService.getScriptProperties(); }
 function prop_(k) { return props_().getProperty(k); }
@@ -73,7 +74,7 @@ function configure() {
     day.getRange('A:A').setNumberFormat('@');
     day.getRange('E:E').setNumberFormat('#,##0.#');
     var sets = ss.insertSheet('세트별');
-    setupSheet_(sets, SET_HEAD, [96, 80, 180, 44, 72, 52, 80]);
+    setupSheet_(sets, SET_HEAD, SET_W);
     sets.getRange('A:A').setNumberFormat('@');
     props_().setProperties({
       SHEET_ID: ss.getId(),
@@ -133,10 +134,11 @@ function doPost(e) {
         day.appendRow(row);
         day.getRange(2, 1, day.getLastRow() - 1, row.length).sort({ column: 1, ascending: false });
       }
+      if (sets.getLastColumn() < SET_HEAD.length) setupSheet_(sets, SET_HEAD, SET_W);
       rowsOf_(sets, b.date).reverse().forEach(function (r) { sets.deleteRow(r); });
       var sr = (b.rows || []).map(function (r) {
         var w = num(r[3]), n = num(r[4]);
-        return [b.date, str(r[0]), str(r[1]), num(r[2]), w, n, (w !== '' && n !== '') ? w * n : ''];
+        return [b.date, str(r[0]), str(r[1]), num(r[2]), w, n, (w !== '' && n !== '') ? w * n : '', num(r[5]), num(r[6])];
       });
       if (sr.length) {
         sets.getRange(sets.getLastRow() + 1, 1, sr.length, SET_HEAD.length).setValues(sr);
