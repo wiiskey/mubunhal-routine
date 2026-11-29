@@ -80,6 +80,11 @@ main{padding-block:16px 128px;display:flex;flex-direction:column;gap:12px}
 .line-item b{color:var(--ink);font-weight:700}
 .box{width:26px;height:26px;flex:none;border:1.5px solid var(--ink);border-radius:6px;background:var(--bg);display:grid;place-items:center;font-family:var(--font-num);font-size:13px;font-weight:700;color:var(--ink)}
 .box.on{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
+.st-list{border-bottom:1px solid var(--line);padding:2px 0 12px}.st-list + .line-item,.st .line-item{border-bottom:0}
+.st-row{display:flex;align-items:center;gap:12px;padding:8px 0 8px 14px}.st-row .box{width:22px;height:22px;font-size:12px}
+.st-t{flex:1;min-width:0;font-size:14px;line-height:19px}.st-t b{display:block;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st-t .sub{font-size:12px}
+.st-row a.chip,.st-row .chip{display:inline-flex;align-items:center;text-decoration:none;flex:none}
+.st-f{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 0 14px}.st-form{padding:8px 0 0 14px;display:flex;flex-direction:column;gap:8px}.st-form .row{display:flex;gap:6px}.st-form input{min-width:0}
 .list{display:flex;flex-direction:column}
 .ex{border-bottom:1px solid var(--line)}
 .ex:first-child{border-top:1px solid var(--ink)}
@@ -126,6 +131,7 @@ textarea:focus,.txt:focus{outline:0;border-color:var(--ink)}
 .cal button.today{box-shadow:inset 0 0 0 2px var(--ink)}
 .cal button.did.today{box-shadow:inset 0 0 0 2px var(--bg),0 0 0 2px var(--ink)}
 .cal button.sel{outline:2px solid var(--ink);outline-offset:2px}
+.cal button{position:relative}.cal button.st::after{content:"";position:absolute;left:50%;bottom:14%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--ink)}.cal button.did.st::after{background:var(--on-solid)}
 .cal button.future{background:transparent;color:var(--disabled)}
 .tblwrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}
@@ -267,6 +273,7 @@ function payload(date){
   var lines=orderOf(date).map(function(p){var e=day.ex&&day.ex[p];if(!e||!doneSets(e).length)return null;
     var xt=exTimes(day,e);
     return variant(p,e.v).n+"  "+doneSets(e).map(setText).join(" · ")+(xt.sw.length?"  (운동 "+clock(xt.w)+(xt.sr.length?" · 쉼 "+clock(xt.r):"")+")":"")}).filter(Boolean).join("\n");
+  var stn=stDoneNames(day);if(stn.length)lines="스트레칭  "+stn.join(" · ")+(lines?"\n"+lines:"");
   var rows=[];orderOf(date).forEach(function(p){var e=day.ex&&day.ex[p];if(!e)return;var n=0;e.sets.forEach(function(s){if(!s.d)return;n++;var wk=workOf(s),rs=restBefore(day,s);rows.push([PARTS[p].n,variant(p,e.v).n,n,s.w==null?null:s.w,s.r==null?null:s.r,wk==null?null:Math.round(wk/1000),rs==null?null:Math.round(rs/1000)])})});
   return {key:cfg.key,date:date,ex:sm.ex,sets:sm.sets,vol:Math.round(sm.vol),
     min:day.start&&day.end?Math.round((day.end-day.start)/60000):null,
@@ -274,7 +281,7 @@ function payload(date){
 }
 function push(date){
   var day=state.days[date];
-  if(!linked()||!day||!dayDid(day)||sent[date]===day.u)return Promise.resolve();
+  if(!linked()||!day||!dayAny(day)||sent[date]===day.u)return Promise.resolve();
   if(writing[date]){again[date]=true;return Promise.resolve()}
   writing[date]=true;var u=day.u;
   return fetch(cfg.url,{method:"POST",body:JSON.stringify(payload(date))})
@@ -283,7 +290,7 @@ function push(date){
     .catch(function(e){lastErr=String(e&&e.message||e)})
     .then(function(){writing[date]=false;refreshSync();if(again[date]){again[date]=false;return push(date)}});
 }
-function pendingDates(){return Object.keys(state.days).filter(function(k){return dayDid(state.days[k])&&sent[k]!==state.days[k].u}).sort()}
+function pendingDates(){return Object.keys(state.days).filter(function(k){return dayAny(state.days[k])&&sent[k]!==state.days[k].u}).sort()}
 function pushAll(){var q=pendingDates();return q.reduce(function(p,d){return p.then(function(){return push(d)})},Promise.resolve())}
 function pull(){
   return fetch(cfg.url+"?action=list&key="+encodeURIComponent(cfg.key)).then(function(r){return r.json()}).then(function(j){
@@ -306,6 +313,7 @@ function initSync(){refreshSync();if(linked())pushAll();window.addEventListener(
 
 /* ---------- 기록 계산 ---------- */
 function doneSets(e){return e&&e.sets?e.sets.filter(function(s){return s.d}):[]}
+function dayAny(day){return dayDid(day)||stDoneNames(day).length>0}
 function dayDid(day){if(!day||!day.ex)return false;for(var k in day.ex)if(doneSets(day.ex[k]).length)return true;return false}
 function keysDesc(){return Object.keys(state.days).sort().reverse()}
 function lastBefore(date,part,vid){
@@ -351,6 +359,23 @@ function summary(date){
   o.forEach(function(p){var e=viewEx(date,p),d=doneSets(e).length;sets+=d;vol+=volume(e);if(d&&d===e.sets.length)ex++});
   return {ex:ex,total:o.length,sets:sets,vol:vol};
 }
+function stLib(){return state.settings.stretches||[]}
+function stDoneNames(day){var o=[];if(day&&day.st)for(var k in day.st){var x=day.st[k];if(x.d)o.push((x.n||"스트레칭")+(x.s&&x.e&&x.e>x.s?" ("+clock(x.e-x.s)+")":""))}return o}
+function b64uDecode(t){t=t.replace(/-/g,"+").replace(/_/g,"/");while(t.length%4)t+="=";var b=atob(t),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new TextDecoder().decode(a)}
+/* 뻔더 플레이어 코드(MUBUNHAL-STRETCH:…), 링크, 또는 그냥 이름 → {n,m,u} */
+function parseStretch(raw,min){
+  raw=String(raw||"").trim();if(!raw)return null;var o=null,mt=raw.match(/MUBUNHAL-STRETCH:([A-Za-z0-9_-]+)/);
+  if(mt){try{o=JSON.parse(b64uDecode(mt[1]))}catch(e){return null}}
+  else if(/MUBUNHAL-STRETCH/i.test(raw))return null;
+  else if(/^https?:\/\//i.test(raw))o={n:"스트레칭 루틴",u:raw};
+  else o={n:raw};
+  var r={n:String(o.n||"").slice(0,60).trim()};if(!r.n)return null;
+  var m=numOrNull(min!=null&&min!==""?min:o.m);if(m!=null&&m>0&&m<=180)r.m=Math.round(m);
+  if(typeof o.u==="string"&&/^https?:\/\/[^\s"'<>]+$/i.test(o.u))r.u=o.u;
+  return r;
+}
+function stAdd(r){var lib=stLib().slice();if(r.u)for(var i=0;i<lib.length;i++)if(lib[i].u===r.u)return false;
+  r.id="s"+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);lib.push(r);state.settings.stretches=lib;state.settings.u=Date.now();save("settings");return true}
 function timingOn(){return state.settings.timing!=="off"}
 function workOf(s){return s&&s.d&&s.s&&s.e&&s.e>=s.s?s.e-s.s:null}
 /* 이 세트 시작 직전에 끝난 세트(종목 상관없이)부터 잰 쉬는 시간. 30분 넘으면 쉬는 시간으로 안 친다 */
@@ -386,7 +411,7 @@ function renderToday(){
   }
   h+='</div><div class="over-msg" id="over"'+(over&&!day.end?"":" hidden")+'>1시간이 지났어요. 남은 종목이 있어도 여기서 멈추는 게 이 프로그램의 규칙이에요.</div></div></section>';
 
-  h+='<button class="line-item" data-a="flag" data-k="stretch"><span class="box'+(day.stretch?" on":"")+'">'+(day.stretch?"✓":"")+'</span><span><b>스트레칭 5분</b><span class="sub"> · 운동 시간 60분에 포함돼요</span></span></button>';
+  h+=renderStretch(date,day,isToday);
 
   h+='<div class="list">';
   o.forEach(function(part,idx){
@@ -434,6 +459,25 @@ function renderToday(){
   h+='<section class="panel"><div class="panel-h"><h2>메모</h2></div><div class="panel-b"><textarea id="memo" data-f="memo" placeholder="컨디션, 자극이 잘 온 종목, 다음에 올릴 무게">'+esc(day.memo||"")+'</textarea></div></section>';
   return h;
 }
+function renderStretch(date,day,isToday){
+  var lib=stLib(),st=day.st||{},h='<section class="st">';
+  h+='<button class="line-item" data-a="flag" data-k="stretch"><span class="box'+(day.stretch?" on":"")+'">'+(day.stretch?"✓":"")+'</span><span><b>스트레칭 5분</b><span class="sub"> · 운동 시간 60분에 포함돼요</span></span></button>';
+  h+='<div class="st-list">';
+  lib.forEach(function(r){var x=st[r.id]||{},sub=[];if(r.m)sub.push(r.m+"분");if(x.d&&x.s&&x.e&&x.e>x.s)sub.push("한 시간 "+clock(x.e-x.s));else if(x.d)sub.push("완료");
+    h+='<div class="st-row"><button class="box'+(x.d?" on":"")+'" data-a="stcheck" data-id="'+esc(r.id)+'" aria-label="'+esc(r.n)+' 완료">'+(x.d?"✓":"")+'</button>'
+      +'<span class="st-t"><b>'+esc(r.n)+'</b><span class="sub num">'+esc(sub.join(" · "))+'</span></span>'
+      +(ui.stEdit?'<button class="chip" data-a="stdel" data-id="'+esc(r.id)+'">삭제</button>'
+        :(r.u?'<a class="chip line" href="'+esc(r.u)+'" target="_blank" rel="noopener" data-a="stopen" data-id="'+esc(r.id)+'">▶ 열기</a>':''))+'</div>'});
+  if(ui.stMsg)h+='<p class="note" style="margin:6px 0 0 14px">'+esc(ui.stMsg)+'</p>';
+  if(ui.stAdd){
+    h+='<div class="st-form"><input class="txt" id="st-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="루틴 이름, 또는 뻔더 플레이어에서 복사한 코드">'
+      +'<div class="row"><input class="txt" id="st-min" inputmode="numeric" placeholder="분 (선택)" style="width:110px"><button class="chip" data-a="stsave" style="height:44px">추가</button><button class="chip line" data-a="stadd" style="height:44px">취소</button></div>'
+      +'<p class="note" style="margin:0">뻔더 플레이어(맥에서 켜고 폰으로 QR 접속)의 각 영상 옆 <b>+ 운동 앱</b>을 누르면 코드가 복사돼요. 「▶ 열기」는 맥 플레이어가 켜져 있고 같은 와이파이일 때만 열려요.</p></div>';
+  }else{
+    h+='<div class="st-f"><button class="chip" data-a="stadd">+ 루틴 추가</button>'+(lib.length?'<button class="chip" data-a="stedit" aria-pressed="'+!!ui.stEdit+'">'+(ui.stEdit?"편집 끝":"편집")+'</button>':'')+'</div>';
+  }
+  return h+'</div></section>';
+}
 function setBtn(part,i,s,isToday){
   var a=' data-a="check" data-p="'+part+'" data-i="'+i+'"',w=workOf(s);
   if(s.d)return '<button class="ok on"'+a+' aria-label="'+(i+1)+'세트 완료 취소">'+(w!=null?'✓ <span class="n">'+clock(w)+'</span>':'완료 ✓')+'</button>';
@@ -463,21 +507,22 @@ function renderLog(){
   "월화수목금토일".split("").forEach(function(c){h+='<div class="dow">'+c+'</div>'});
   for(var i=0;i<lead;i++)h+='<div></div>';
   for(var d=1;d<=n;d++){var k=y+"-"+pad(mm)+"-"+pad(d),c=[];
-    if(dayDid(state.days[k]))c.push("did");if(k===t)c.push("today");if(k===ui.sel)c.push("sel");if(k>t)c.push("future");
+    if(dayDid(state.days[k]))c.push("did");if(stDoneNames(state.days[k]).length)c.push("st");if(k===t)c.push("today");if(k===ui.sel)c.push("sel");if(k>t)c.push("future");
     h+='<button class="'+c.join(" ")+'" data-a="pick" data-k="'+k+'"'+(k>t?" disabled":"")+' aria-label="'+esc(nice(k))+(dayDid(state.days[k])?" 운동함":"")+'">'+d+'</button>'}
   h+='</div></div></section>';
 
   var sel=ui.sel,day=state.days[sel];
-  h+='<section class="panel"><div class="panel-h"><h2>'+esc(nice(sel))+'</h2><button class="chip" data-a="opendate" data-k="'+sel+'">'+(dayDid(day)?"이 날 기록 고치기":"이 날 기록 넣기")+'</button></div><div class="panel-b">';
-  if(dayDid(day)){
+  h+='<section class="panel"><div class="panel-h"><h2>'+esc(nice(sel))+'</h2><button class="chip" data-a="opendate" data-k="'+sel+'">'+(dayAny(day)?"이 날 기록 고치기":"이 날 기록 넣기")+'</button></div><div class="panel-b">';
+  if(dayAny(day)){
     var sm=summary(sel);
-    var dt=dayTimes(day);
-    h+='<div class="sub num" style="margin-bottom:6px">'+sm.sets+'세트 · 볼륨 '+fmt(sm.vol)+'kg'+(day.start&&day.end?' · '+clock(day.end-day.start):"")+(day.cardio?" · 유산소 30분":"")+(dt.n?' · 운동 '+clock(dt.w)+' · 쉼 '+clock(dt.r):"")+'</div><div class="dl">';
+    var dt=dayTimes(day),stn=stDoneNames(day);
+    h+='<div class="sub num" style="margin-bottom:6px">'+(sm.sets?sm.sets+'세트 · 볼륨 '+fmt(sm.vol)+'kg':'스트레칭만 한 날')+(day.start&&day.end?' · '+clock(day.end-day.start):"")+(day.cardio?" · 유산소 30분":"")+(dt.n?' · 운동 '+clock(dt.w)+' · 쉼 '+clock(dt.r):"")+'</div><div class="dl">';
+    if(stn.length)h+='<div><span>스트레칭</span><span>'+stn.map(esc).join(" · ")+'</span></div>';
     orderOf(sel).forEach(function(p){var e=day.ex[p];if(!e||!doneSets(e).length)return;
       var xt=exTimes(day,e);
       h+='<div><span>'+esc(variant(p,e.v).n)+'</span><span>'+doneSets(e).map(setText).map(esc).join(" · ")+(xt.sw.length?'<br><small class="sub">운동 '+clock(xt.w)+(xt.sr.length?' · 쉼 '+clock(xt.r):'')+'</small>':'')+'</span></div>'});
     h+='</div>';if(day.memo)h+='<p class="note" style="margin:8px 0 0">'+esc(day.memo)+'</p>';
-  }else h+='<div class="note">이 날은 기록이 없어요. 달력에서 파란 칸이 운동한 날이에요.</div>';
+  }else h+='<div class="note">이 날은 기록이 없어요. 달력의 까만 칸은 웨이트, 점은 스트레칭 루틴을 한 날이에요.</div>';
   h+='</div></section>';
 
   var rows=[];
@@ -625,6 +670,17 @@ function act(a,d){
   else if(a==="resume"){mutate(date,function(day){delete day.end})}
   else if(a==="gotoday"){ui.date=today()}
   else if(a==="skip"){ui.rest=null}
+  else if(a==="stadd"){ui.stAdd=!ui.stAdd;ui.stMsg="";if(ui.stAdd)setTimeout(function(){var i=$("st-in");if(i)i.focus()},30)}
+  else if(a==="stedit"){ui.stEdit=!ui.stEdit;ui.stMsg=""}
+  else if(a==="stsave"){var r=parseStretch($("st-in").value,$("st-min").value);
+    if(!r)ui.stMsg="코드를 알아보지 못했어요. 플레이어에서 복사한 코드를 처음부터 끝까지 붙여 넣어 주세요.";
+    else{ui.stMsg=stAdd(r)?"「"+r.n+"」을 추가했어요.":"이미 있는 루틴이에요.";ui.stAdd=false}}
+  else if(a==="stdel"){state.settings.stretches=stLib().filter(function(r){return r.id!==d.id});state.settings.u=Date.now();save("settings");if(!stLib().length)ui.stEdit=false}
+  else if(a==="stopen"){if(date===today())mutate(date,function(day){day.st=day.st||{};var x=day.st[d.id]||(day.st[d.id]={});if(!x.d)x.s=Date.now();if(!day.start){day.start=Date.now();delete day.end}})}
+  else if(a==="stcheck"){var rr=null;stLib().forEach(function(r){if(r.id===d.id)rr=r});
+    mutate(date,function(day){day.st=day.st||{};var x=day.st[d.id]||(day.st[d.id]={});
+      if(x.d){x.d=false;delete x.e}else{x.d=true;x.n=rr?rr.n:(x.n||"스트레칭");if(date===today())x.e=Date.now()}
+      day.stretch=stDoneNames(day).length>0});}
   else if(a==="go"){var g=ui.rest&&ui.rest.go;ui.rest=null;
     if(g&&date===today()){mutate(date,function(day){var e=ensureEx(day,date,g.p),s=e.sets[g.i];if(s&&!s.d&&!s.s)s.s=Date.now()});ui.open[date+"/"+g.p]=true}}
   else if(a==="month"){var y=+ui.month.slice(0,4),m=+ui.month.slice(5,7)-1+ +d.d,x=new Date(y,m,1);ui.month=x.getFullYear()+"-"+pad(x.getMonth()+1)}
@@ -674,6 +730,9 @@ $("main").addEventListener("focusout",function(){setTimeout(function(){if(pendin
 function start(){
   loadLocal();
   ui.date=today();ui.sel=today();ui.month=today().slice(0,7);
+  try{var qa=new URLSearchParams(location.search).get("add");if(qa){var ra=parseStretch("MUBUNHAL-STRETCH:"+qa);
+    ui.stMsg=ra?(stAdd(ra)?"「"+ra.n+"」을 스트레칭 루틴에 추가했어요.":"이미 있는 루틴이에요."):"추가할 루틴을 알아보지 못했어요.";
+    history.replaceState(null,"",location.pathname)}}catch(e){}
   render(true);setInterval(tick,500);tick();initSync();
 }
 start();
