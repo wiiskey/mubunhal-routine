@@ -102,6 +102,11 @@ main{padding-block:16px 128px;display:flex;flex-direction:column;gap:12px}
 .set.done .field{background:var(--panel);border-color:var(--panel)}
 .ok{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;font-weight:700;padding:0}
 .ok.on{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
+.ok .n{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.ok.run{border:2px solid var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ok.run .n{font-size:17px}.ok.run small{font-size:11px;font-weight:600;margin-top:3px}
+.times{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px;line-height:20px;color:var(--muted)}.times b{color:var(--ink);font-weight:600}
+.times .n{font-family:var(--font-num);font-variant-numeric:tabular-nums}
 .ex-f{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .note{font-size:13px;color:var(--muted);line-height:20px}
 textarea,.txt{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:16px;min-width:0}
@@ -148,8 +153,9 @@ a{color:var(--ink);text-underline-offset:3px}
 .rest .t{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:36px;font-weight:700;line-height:40px;min-width:2.2ch}
 .rest .l{flex:1;min-width:0;font-size:14px;line-height:19px;font-weight:600}
 .rest .l small{display:block;opacity:.7;font-size:12px;font-weight:400}
-.rest button{height:34px;padding:0 14px;border-radius:30px;border:1px solid currentColor;background:transparent;color:inherit;font-size:13px}
+.rest .acts{display:flex;gap:6px;flex:none}.rest button{height:34px;padding:0 14px;border-radius:30px;border:1px solid currentColor;background:transparent;color:inherit;font-size:13px}
 .rest.end{background:var(--bg);color:var(--ink);border-top:2px solid var(--ink)}
+.rest button.go{background:var(--on-solid);color:var(--solid);border-color:var(--on-solid);font-weight:700}.rest.end button.go{background:var(--solid);color:var(--on-solid);border-color:var(--solid)}
 .sheet{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.45)}
 .sheet-c{background:var(--bg);border-radius:16px 16px 0 0;max-height:92vh;overflow:auto;padding-top:8px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .sheet-c .wrap{display:flex;flex-direction:column;gap:12px}
@@ -181,7 +187,7 @@ a{color:var(--ink);text-underline-offset:3px}
 <div class="rest" id="rest" hidden><div class="wrap">
   <div class="t" id="rest-t">30</div>
   <div class="l"><span id="rest-l">쉬는 시간</span><small id="rest-s"></small></div>
-  <button id="rest-skip" data-a="skip">건너뛰기</button>
+  <div class="acts"><button class="go" id="rest-go" data-a="go" hidden>세트 시작</button><button id="rest-skip" data-a="skip">건너뛰기</button></div>
 </div></div>
 
 <script>
@@ -259,7 +265,8 @@ function save(id){
 function payload(date){
   var day=state.days[date],sm=summary(date);
   var lines=orderOf(date).map(function(p){var e=day.ex&&day.ex[p];if(!e||!doneSets(e).length)return null;
-    return variant(p,e.v).n+"  "+doneSets(e).map(setText).join(" · ")}).filter(Boolean).join("\n");
+    var xt=exTimes(day,e);
+    return variant(p,e.v).n+"  "+doneSets(e).map(setText).join(" · ")+(xt.sw.length?"  (운동 "+clock(xt.w)+(xt.sr.length?" · 쉼 "+clock(xt.r):"")+")":"")}).filter(Boolean).join("\n");
   var rows=[];orderOf(date).forEach(function(p){var e=day.ex&&day.ex[p];if(!e)return;var n=0;e.sets.forEach(function(s){if(!s.d)return;n++;rows.push([PARTS[p].n,variant(p,e.v).n,n,s.w==null?null:s.w,s.r==null?null:s.r])})});
   return {key:cfg.key,date:date,ex:sm.ex,sets:sm.sets,vol:Math.round(sm.vol),
     min:day.start&&day.end?Math.round((day.end-day.start)/60000):null,
@@ -344,6 +351,17 @@ function summary(date){
   o.forEach(function(p){var e=viewEx(date,p),d=doneSets(e).length;sets+=d;vol+=volume(e);if(d&&d===e.sets.length)ex++});
   return {ex:ex,total:o.length,sets:sets,vol:vol};
 }
+function timingOn(){return state.settings.timing!=="off"}
+function workOf(s){return s&&s.d&&s.s&&s.e&&s.e>=s.s?s.e-s.s:null}
+/* 이 세트 시작 직전에 끝난 세트(종목 상관없이)부터 잰 쉬는 시간. 30분 넘으면 쉬는 시간으로 안 친다 */
+function restBefore(day,set){if(!set||!set.s||!day||!day.ex)return null;var b=null;
+  for(var k in day.ex)(day.ex[k].sets||[]).forEach(function(x){if(x!==set&&x.d&&x.e&&x.e<=set.s&&(b==null||x.e>b))b=x.e});
+  var r=b==null?null:set.s-b;return r!=null&&r<1800000?r:null}
+function exTimes(day,e){var o={w:0,r:0,sw:[],sr:[]};if(!e)return o;
+  e.sets.forEach(function(s,i){var a=workOf(s);if(a!=null){o.w+=a;o.sw.push(a)}
+    if(i>0&&s.d){var b=restBefore(day,s);if(b!=null){o.r+=b;o.sr.push(b)}}});return o}
+function dayTimes(day){var o={w:0,r:0,n:0};if(!day||!day.ex)return o;
+  for(var k in day.ex)(day.ex[k].sets||[]).forEach(function(s){var a=workOf(s);if(a!=null){o.w+=a;o.n++}if(s.d){var b=restBefore(day,s);if(b!=null)o.r+=b}});return o}
 function elapsed(day){if(!day||!day.start)return 0;return (day.end||Date.now())-day.start}
 
 /* ---------- 화면: 운동 ---------- */
@@ -391,8 +409,11 @@ function renderToday(){
         h+='<div class="set'+(s.d?" done":"")+'"><span class="box'+(s.d?" on":"")+'">'+(i+1)+'</span>'
           +'<label class="field"><input id="w-'+part+'-'+i+'" inputmode="decimal" autocomplete="off" data-f="w" data-p="'+part+'" data-i="'+i+'" value="'+(s.w!=null?s.w:"")+'" placeholder="'+(hn.w!=null?hn.w:"0")+'" aria-label="'+(i+1)+'세트 무게"><span>kg</span></label>'
           +'<label class="field"><input id="r-'+part+'-'+i+'" inputmode="numeric" autocomplete="off" data-f="r" data-p="'+part+'" data-i="'+i+'" value="'+(s.r!=null?s.r:"")+'" placeholder="'+(hn.r!=null?hn.r:"10–15")+'" aria-label="'+(i+1)+'세트 횟수"><span>회</span></label>'
-          +'<button class="ok'+(s.d?" on":"")+'" data-a="check" data-p="'+part+'" data-i="'+i+'">'+(s.d?"완료 ✓":"완료")+'</button></div>';
+          +setBtn(part,i,s,isToday)+'</div>';
       });
+      var xt=exTimes(day,day.ex&&day.ex[part]);
+      if(xt.sw.length||xt.sr.length)h+='<div class="times">'+(xt.sw.length?'<b>운동</b><span class="n">'+xt.sw.map(clock).join(" · ")+(xt.sw.length>1?'  (합 '+clock(xt.w)+')':'')+'</span>':'')
+        +(xt.sr.length?'<b>쉼</b><span class="n">'+xt.sr.map(clock).join(" · ")+(xt.sr.length>1?'  (합 '+clock(xt.r)+')':'')+'</span>':'')+'</div>';
       h+='<div class="ex-f"><button class="chip line" data-a="form" data-v="'+e.v+'">▶ 자세 보기</button>'
         +'<button class="chip" data-a="adj" data-p="'+part+'" data-d="-2.5">−2.5kg</button>'
         +'<button class="chip" data-a="adj" data-p="'+part+'" data-d="2.5">+2.5kg</button>'
@@ -402,7 +423,7 @@ function renderToday(){
         +(e.sets.length<4?'<button class="chip" data-a="addset" data-p="'+part+'">4세트 추가</button>':(!e.sets[3].d?'<button class="chip" data-a="delset" data-p="'+part+'">4세트 빼기</button>':""))
         +'</div>';
       if(prev)h+='<div class="note num">지난 기록 '+esc(prev.date.slice(5).replace("-","."))+' · '+doneSets(prev.e).map(setText).map(esc).join(" · ")+'</div>';
-      else h+='<div class="note">정확한 자세로 10~15회 할 수 있는 무게를 골라요. 칸을 비우고 완료만 눌러도 돼요.</div>';
+      else h+='<div class="note">정확한 자세로 10~15회 할 수 있는 무게를 골라요. 칸을 비우고 '+(isToday&&timingOn()?"시작 → 완료":"완료")+'만 눌러도 돼요.</div>';
       h+='</div>';
     }
     h+='</section>';
@@ -412,6 +433,15 @@ function renderToday(){
   if(goal==="cut")h+='<button class="line-item" data-a="flag" data-k="cardio"><span class="box'+(day.cardio?" on":"")+'">'+(day.cardio?"✓":"")+'</span><span><b>유산소 30분</b><span class="sub"> · 웨이트를 1시간 안에 끝낸 뒤</span></span></button>';
   h+='<section class="panel"><div class="panel-h"><h2>메모</h2></div><div class="panel-b"><textarea id="memo" data-f="memo" placeholder="컨디션, 자극이 잘 온 종목, 다음에 올릴 무게">'+esc(day.memo||"")+'</textarea></div></section>';
   return h;
+}
+function setBtn(part,i,s,isToday){
+  var a=' data-a="check" data-p="'+part+'" data-i="'+i+'"',w=workOf(s);
+  if(s.d)return '<button class="ok on"'+a+' aria-label="'+(i+1)+'세트 완료 취소">'+(w!=null?'✓ <span class="n">'+clock(w)+'</span>':'완료 ✓')+'</button>';
+  if(isToday&&timingOn()){
+    if(s.s)return '<button class="ok run"'+a+' data-t="'+s.s+'" aria-label="'+(i+1)+'세트 끝내기"><span class="n">'+clock(Date.now()-s.s)+'</span><small>완료</small></button>';
+    return '<button class="ok"'+a+' aria-label="'+(i+1)+'세트 시작">시작</button>';
+  }
+  return '<button class="ok"'+a+'>완료</button>';
 }
 function updateSummary(){
   if(ui.tab!=="today")return;var sm=summary(ui.date),a=$("s-ex");if(!a)return;
@@ -441,9 +471,11 @@ function renderLog(){
   h+='<section class="panel"><div class="panel-h"><h2>'+esc(nice(sel))+'</h2><button class="chip" data-a="opendate" data-k="'+sel+'">'+(dayDid(day)?"이 날 기록 고치기":"이 날 기록 넣기")+'</button></div><div class="panel-b">';
   if(dayDid(day)){
     var sm=summary(sel);
-    h+='<div class="sub num" style="margin-bottom:6px">'+sm.sets+'세트 · 볼륨 '+fmt(sm.vol)+'kg'+(day.start&&day.end?' · '+clock(day.end-day.start):"")+(day.cardio?" · 유산소 30분":"")+'</div><div class="dl">';
+    var dt=dayTimes(day);
+    h+='<div class="sub num" style="margin-bottom:6px">'+sm.sets+'세트 · 볼륨 '+fmt(sm.vol)+'kg'+(day.start&&day.end?' · '+clock(day.end-day.start):"")+(day.cardio?" · 유산소 30분":"")+(dt.n?' · 운동 '+clock(dt.w)+' · 쉼 '+clock(dt.r):"")+'</div><div class="dl">';
     orderOf(sel).forEach(function(p){var e=day.ex[p];if(!e||!doneSets(e).length)return;
-      h+='<div><span>'+esc(variant(p,e.v).n)+'</span><span>'+doneSets(e).map(setText).map(esc).join(" · ")+'</span></div>'});
+      var xt=exTimes(day,e);
+      h+='<div><span>'+esc(variant(p,e.v).n)+'</span><span>'+doneSets(e).map(setText).map(esc).join(" · ")+(xt.sw.length?'<br><small class="sub">운동 '+clock(xt.w)+(xt.sr.length?' · 쉼 '+clock(xt.r):'')+'</small>':'')+'</span></div>'});
     h+='</div>';if(day.memo)h+='<p class="note" style="margin:8px 0 0">'+esc(day.memo)+'</p>';
   }else h+='<div class="note">이 날은 기록이 없어요. 달력에서 파란 칸이 운동한 날이에요.</div>';
   h+='</div></section>';
@@ -478,6 +510,10 @@ function renderProg(){
     +'<div class="seg"><label>목적</label><div class="chips">'
     +'<button class="chip" data-a="set" data-k="goal" data-v="gain" aria-pressed="'+(s.goal==="gain")+'">근육 증가</button>'
     +'<button class="chip" data-a="set" data-k="goal" data-v="cut" aria-pressed="'+(s.goal==="cut")+'">지방 감량 (유산소 30분 추가)</button></div></div>'
+    +'<div class="seg"><label>세트 시간 재기</label><div class="chips">'
+    +'<button class="chip" data-a="set" data-k="timing" data-v="on" aria-pressed="'+timingOn()+'">켜기 (시작 → 완료)</button>'
+    +'<button class="chip" data-a="set" data-k="timing" data-v="off" aria-pressed="'+!timingOn()+'">끄기 (완료만)</button></div>'
+    +'<p class="note" style="margin:8px 0 0">켜면 세트마다 시작을 누르고 끝나면 완료를 눌러요. 운동한 시간과 그 사이 쉰 시간이 종목별로 쌓여요.</p></div>'
     +'</div></section>';
   h+='<section class="panel"><div class="panel-h"><h2>구글 시트 연결</h2><span class="sub">'+(linked()?"연결됨":"연결 안 됨")+'</span></div><div class="panel-b">';
   if(!linked())h+='<ol class="steps"><li><b>중계 코드 복사</b>를 눌러요</li><li>script.google.com 새 프로젝트에 붙여 넣고 <b>배포 → 새 배포 → 웹 앱</b>(실행: 나, 액세스: 모든 사용자)</li><li>구글이 \'확인되지 않은 앱\'이라고 하면 고급 → 이동을 눌러 허용해요(내가 만든 코드라 그래요)</li><li>배포된 주소를 열고 <b>시트 만들고 연결 코드 받기</b>를 눌러요</li><li>아래 칸에 연결 코드를 붙여 넣어요</li></ol>'
@@ -520,15 +556,16 @@ function tick(){
     var el=elapsed(day);$("s-time").textContent=clock(el);
     var bar=$("bar");bar.firstChild.style.width=Math.min(100,el/HOUR*100)+"%";bar.classList.toggle("over",el>HOUR);$("over").hidden=el<=HOUR;
   }
+  var runs=document.querySelectorAll(".ok.run");for(var q=0;q<runs.length;q++){var nn=runs[q].querySelector(".n");if(nn)nn.textContent=clock(Date.now()- +runs[q].dataset.t)}
   var r=ui.rest,box=$("rest");
   if(!r){box.hidden=true;return}
   var left=Math.ceil((r.end-Date.now())/1000);
-  box.hidden=false;
+  box.hidden=false;$("rest-go").hidden=!r.go;
   if(left>0){box.classList.remove("end");$("rest-t").textContent=left;$("rest-l").textContent=r.label;$("rest-s").textContent=r.sub;$("rest-skip").textContent="건너뛰기"}
   else{
     if(!r.rang){r.rang=true;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
-    box.classList.add("end");$("rest-t").textContent="0";$("rest-l").textContent="쉬는 시간 끝";$("rest-s").textContent=r.next;$("rest-skip").textContent="닫기";
-    if(left<-8)ui.rest=null;
+    box.classList.add("end");$("rest-t").textContent="+"+(-left<60?-left:Math.floor(-left/60)+":"+pad(-left%60));$("rest-l").textContent="쉬는 시간 끝";$("rest-s").textContent=r.next;$("rest-skip").textContent="닫기";
+    if(left<-600)ui.rest=null;
   }
 }
 
@@ -553,19 +590,22 @@ function act(a,d){
   if(a==="toggle"){var o=orderOf(date),fo=null;for(var i=0;i<o.length;i++){var e0=viewEx(date,o[i]);if(doneSets(e0).length<e0.sets.length){fo=o[i];break}}
     ui.open[date+"/"+part]=!isOpen(date,part,fo)}
   else if(a==="check"){
-    var i2=+d.i,nowDone=false,all=false;
+    var i2=+d.i,nowDone=false,all=false,started=false,timed=date===today()&&timingOn();
     mutate(date,function(day){var e=ensureEx(day,date,part),s=e.sets[i2];
-      if(s.d){s.d=false;return}
+      if(s.d){s.d=false;delete s.s;delete s.e;return}
+      if(timed&&!s.s){s.s=Date.now();started=true;if(!day.start){day.start=s.s;delete day.end}return}
       var hn=hint(date,part,e,i2);
       if(s.w==null&&hn.w!=null)s.w=hn.w;if(s.r==null&&hn.r!=null)s.r=hn.r;
-      s.d=true;nowDone=true;all=doneSets(e).length===e.sets.length;
+      s.d=true;if(date===today())s.e=Date.now();nowDone=true;all=doneSets(e).length===e.sets.length;
       if(date===today()&&!day.start){day.start=Date.now();delete day.end}
     });
+    if(started)ui.rest=null;
     if(nowDone&&date===today()){
-      var o2=orderOf(date),nx=o2[o2.indexOf(part)+1];
+      var o2=orderOf(date),nx=o2[o2.indexOf(part)+1],ce=viewEx(date,part),ni=-1;
+      for(var j2=0;j2<ce.sets.length;j2++)if(!ce.sets[j2].d){ni=j2;break}
       if(all){delete ui.open[date+"/"+part];if(nx)delete ui.open[date+"/"+nx];
-        ui.rest=nx?{end:Date.now()+60000,label:"다음 종목까지 쉬는 시간",sub:"다음: "+variant(nx,viewEx(date,nx).v).n,next:variant(nx,viewEx(date,nx).v).n+" 시작하세요"}:null}
-      else ui.rest={end:Date.now()+30000,label:"세트 사이 쉬는 시간",sub:variant(part,viewEx(date,part).v).n,next:"다음 세트 시작하세요"};
+        ui.rest=nx?{end:Date.now()+60000,label:"다음 종목까지 쉬는 시간",sub:"다음: "+variant(nx,viewEx(date,nx).v).n,next:variant(nx,viewEx(date,nx).v).n+" 시작하세요",go:timed?{p:nx,i:0}:null}:null}
+      else ui.rest={end:Date.now()+30000,label:"세트 사이 쉬는 시간",sub:variant(part,viewEx(date,part).v).n,next:"다음 세트 시작하세요",go:timed&&ni>=0?{p:part,i:ni}:null};
     }
   }
   else if(a==="variant"){mutate(date,function(day){var e=ensureEx(day,date,part);if(!doneSets(e).length)e.v=d.v})}
@@ -585,6 +625,8 @@ function act(a,d){
   else if(a==="resume"){mutate(date,function(day){delete day.end})}
   else if(a==="gotoday"){ui.date=today()}
   else if(a==="skip"){ui.rest=null}
+  else if(a==="go"){var g=ui.rest&&ui.rest.go;ui.rest=null;
+    if(g&&date===today()){mutate(date,function(day){var e=ensureEx(day,date,g.p),s=e.sets[g.i];if(s&&!s.d&&!s.s)s.s=Date.now()});ui.open[date+"/"+g.p]=true}}
   else if(a==="month"){var y=+ui.month.slice(0,4),m=+ui.month.slice(5,7)-1+ +d.d,x=new Date(y,m,1);ui.month=x.getFullYear()+"-"+pad(x.getMonth()+1)}
   else if(a==="pick"){ui.sel=d.k}
   else if(a==="opendate"){ui.date=d.k;ui.tab="today";window.scrollTo(0,0)}
