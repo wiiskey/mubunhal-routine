@@ -242,7 +242,7 @@ function numOrNull(v){if(v===""||v==null)return null;var n=parseFloat(String(v).
 function clone(o){return JSON.parse(JSON.stringify(o))}
 function variant(part,id){var vs=PARTS[part].v;for(var i=0;i<vs.length;i++)if(vs[i].id===id)return vs[i];return vs[0]}
 
-/* ---------- 저장: 이 폰(localStorage) + 노션(중계 서버) ---------- */
+/* ---------- 저장: 이 폰(localStorage) + 구글 시트(중계 서버) ---------- */
 var CFG_KEY=LS+"-cfg",SENT_KEY=LS+"-sent",cfg={url:"",key:""},sent={},lastErr="";
 function loadLocal(){
   try{var r=localStorage.getItem(LS);if(r){var o=JSON.parse(r);if(o&&o.days){state.days=o.days;if(o.settings)state.settings=o.settings}}}catch(e){}
@@ -260,9 +260,10 @@ function payload(date){
   var day=state.days[date],sm=summary(date);
   var lines=orderOf(date).map(function(p){var e=day.ex&&day.ex[p];if(!e||!doneSets(e).length)return null;
     return variant(p,e.v).n+"  "+doneSets(e).map(setText).join(" · ")}).filter(Boolean).join("\n");
+  var rows=[];orderOf(date).forEach(function(p){var e=day.ex&&day.ex[p];if(!e)return;var n=0;e.sets.forEach(function(s){if(!s.d)return;n++;rows.push([PARTS[p].n,variant(p,e.v).n,n,s.w==null?null:s.w,s.r==null?null:s.r])})});
   return {key:cfg.key,date:date,ex:sm.ex,sets:sm.sets,vol:Math.round(sm.vol),
     min:day.start&&day.end?Math.round((day.end-day.start)/60000):null,
-    stretch:!!day.stretch,cardio:!!day.cardio,memo:day.memo||"",lines:lines,day:day};
+    stretch:!!day.stretch,cardio:!!day.cardio,memo:day.memo||"",lines:lines,day:day,rows:rows};
 }
 function push(date){
   var day=state.days[date];
@@ -289,9 +290,9 @@ function ping(){return fetch(cfg.url+"?action=ping&key="+encodeURIComponent(cfg.
 function refreshSync(){
   var n=pendingDates().length,t;
   if(!linked())t="이 폰에만 저장 중";
-  else if(!n)t="노션에 저장됨";
-  else if(lastErr||!navigator.onLine)t="노션에 못 보낸 기록 "+n+"일";
-  else t="노션에 보내는 중";
+  else if(!n)t="시트에 저장됨";
+  else if(lastErr||!navigator.onLine)t="시트에 못 보낸 기록 "+n+"일";
+  else t="시트에 보내는 중";
   $("sync").textContent=t;
 }
 function initSync(){refreshSync();if(linked())pushAll();window.addEventListener("online",function(){if(linked())pushAll()})}
@@ -478,14 +479,14 @@ function renderProg(){
     +'<button class="chip" data-a="set" data-k="goal" data-v="gain" aria-pressed="'+(s.goal==="gain")+'">근육 증가</button>'
     +'<button class="chip" data-a="set" data-k="goal" data-v="cut" aria-pressed="'+(s.goal==="cut")+'">지방 감량 (유산소 30분 추가)</button></div></div>'
     +'</div></section>';
-  h+='<section class="panel"><div class="panel-h"><h2>노션 연결</h2><span class="sub">'+(linked()?"연결됨":"연결 안 됨")+'</span></div><div class="panel-b">';
-  if(!linked())h+='<ol class="steps"><li><b>중계 코드 복사</b>를 눌러요</li><li>script.google.com 새 프로젝트에 붙여 넣고 <b>배포 → 새 배포 → 웹 앱</b>(실행: 나, 액세스: 모든 사용자)</li><li>배포된 주소를 열어 노션 토큰과 페이지 링크를 넣으면 <b>연결 코드</b>가 나와요</li><li>아래 칸에 연결 코드를 붙여 넣어요</li></ol>'
+  h+='<section class="panel"><div class="panel-h"><h2>구글 시트 연결</h2><span class="sub">'+(linked()?"연결됨":"연결 안 됨")+'</span></div><div class="panel-b">';
+  if(!linked())h+='<ol class="steps"><li><b>중계 코드 복사</b>를 눌러요</li><li>script.google.com 새 프로젝트에 붙여 넣고 <b>배포 → 새 배포 → 웹 앱</b>(실행: 나, 액세스: 모든 사용자)</li><li>구글이 \'확인되지 않은 앱\'이라고 하면 고급 → 이동을 눌러 허용해요(내가 만든 코드라 그래요)</li><li>배포된 주소를 열고 <b>시트 만들고 연결 코드 받기</b>를 눌러요</li><li>아래 칸에 연결 코드를 붙여 넣어요</li></ol>'
     +'<div class="chips" style="margin:8px 0 14px"><button class="chip line" data-a="copyrelay">중계 코드 복사</button><a class="chip line" style="display:inline-flex;align-items:center;text-decoration:none" href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Apps Script 열기</a></div>';
   h+='<div class="seg"><label for="cfg-code">연결 코드</label><input class="txt" id="cfg-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="중계 설정 화면에서 받은 코드" value="'+(linked()?"●●●●●●●●":"")+'"></div>'
     +'<textarea id="relay-src" readonly hidden style="margin-top:10px;height:120px;font-size:12px"></textarea>'
     +'<div class="chips" style="margin-top:12px"><button class="btn" data-a="cfgsave">'+(linked()?"다시 연결":"연결하기")+'</button>'
-    +(linked()?'<button class="btn ghost" data-a="pushall">밀린 기록 보내기</button><button class="btn ghost" data-a="pull">노션에서 불러오기</button>':"")+'</div>'
-    +'<p class="note" id="cfg-msg" style="margin:10px 0 0">'+esc(ui.msg||"기록은 먼저 이 폰에 저장되고, 연결하면 운동한 날마다 노션 「운동 기록」에 한 줄씩 쌓여요. 연결 코드는 이 폰에만 보관해요.")+'</p>'
+    +(linked()?'<button class="btn ghost" data-a="pushall">밀린 기록 보내기</button><button class="btn ghost" data-a="pull">시트에서 불러오기</button>':"")+'</div>'
+    +'<p class="note" id="cfg-msg" style="margin:10px 0 0">'+esc(ui.msg||"기록은 먼저 이 폰에 저장되고, 연결하면 운동한 날마다 구글 시트 「무분할 루틴 운동 기록」에 한 줄씩, 세트별 탭에는 세트마다 한 줄씩 쌓여요. 연결 코드는 이 폰에만 보관해요.")+'</p>'
     +'</div></section>';
   h+='<section class="panel"><div class="panel-h"><h2>운동 규칙</h2></div><div class="panel-b"><ul class="rules">'
     +'<li><span>종목당 세트</span><b>3–4세트</b></li>'
@@ -596,7 +597,7 @@ function act(a,d){
     if(!nc){ui.msg="연결 코드를 알아보지 못했어요. 중계 설정 화면의 코드를 처음부터 끝까지 그대로 붙여 넣어 주세요.";}
     else{cfg=nc;try{localStorage.setItem(CFG_KEY,JSON.stringify(cfg))}catch(e){}
       ui.msg="연결 확인 중…";
-      ping().then(function(){ui.msg="연결됐어요. 밀린 기록을 노션으로 보내는 중…";return pushAll().then(function(){var n=pendingDates().length;ui.msg=n?"연결됐어요. 못 보낸 기록이 "+n+"일 남았어요"+(lastErr?": "+lastErr:""):"연결됐어요. 운동 기록이 노션 「운동 기록」에 쌓여요."})},
+      ping().then(function(){ui.msg="연결됐어요. 밀린 기록을 시트로 보내는 중…";return pushAll().then(function(){var n=pendingDates().length;ui.msg=n?"연결됐어요. 못 보낸 기록이 "+n+"일 남았어요"+(lastErr?": "+lastErr:""):"연결됐어요. 운동 기록이 구글 시트에 쌓여요."})},
         function(e){ui.msg="연결하지 못했어요: "+(e&&e.message||e)}).then(done)}
   }
   else if(a==="copyrelay"){
@@ -609,8 +610,8 @@ function act(a,d){
   }
   else if(a==="form"){openForm(d.v);return}
   else if(a==="closeform"){closeForm();return}
-  else if(a==="pushall"){ui.msg="보내는 중…";pushAll().then(function(){var n=pendingDates().length;ui.msg=n?"못 보낸 기록이 "+n+"일 남았어요"+(lastErr?": "+lastErr:""):"모두 노션에 보냈어요."}).then(done)}
-  else if(a==="pull"){ui.msg="불러오는 중…";pull().then(function(n){ui.msg="노션에서 "+n+"일치 기록을 가져왔어요."},function(e){ui.msg="불러오지 못했어요: "+(e&&e.message||e)}).then(done)}
+  else if(a==="pushall"){ui.msg="보내는 중…";pushAll().then(function(){var n=pendingDates().length;ui.msg=n?"못 보낸 기록이 "+n+"일 남았어요"+(lastErr?": "+lastErr:""):"모두 시트에 보냈어요."}).then(done)}
+  else if(a==="pull"){ui.msg="불러오는 중…";pull().then(function(n){ui.msg="시트에서 "+n+"일치 기록을 가져왔어요."},function(e){ui.msg="불러오지 못했어요: "+(e&&e.message||e)}).then(done)}
   render(true);tick();
 }
 document.addEventListener("click",function(ev){
