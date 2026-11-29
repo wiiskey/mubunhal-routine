@@ -1,0 +1,16 @@
+{
+  "name": "무분할 루틴",
+  "short_name": "무분할 루틴",
+  "description": "전신 9부위를 1시간 안에 끝내는 무분할 프로그램 체크와 기록",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e9ecf1",
+  "theme_color": "#003597",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
