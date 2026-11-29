@@ -5,191 +5,165 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>무분할 루틴</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#003597">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="무분할 루틴">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Asta+Sans:wght@300..800&family=Saira+Semi+Condensed:wght@500;600;700&display=swap">
 <style>
-html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--canvas);color-scheme:light}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg);color-scheme:light}
 body{margin:0}
 img{max-width:100%}
 [hidden]{display:none!important}
-/* 레이아웃: 거래소 화면처럼 진한 헤더 띠 + 탭 + 옅은 캔버스 위 각진 흰 패널. 숫자는 전용 서체로 촘촘하게. */
+/* 흑백 마켓 화면: 흰 바탕, 먹색 글자, 그림자 없음. 요약만 회색 판(16px), 목록은 얇은 줄로 나눔. 숫자는 전용 서체로 굵게. */
 :root{
-  --canvas:#e9ecf1; --surface:#ffffff; --control:#f4f5f7;
-  --ink:#1a2434; --body:#333333; --muted:#565d6a; --disabled:#8e929b;
-  --border:#d6d8db; --hair:#e4e6ea;
-  --accent:#0062df; --accent-deep:#003597; --on-accent:#ffffff;
-  --rise:#dd3c44; --fall:#1375ec;
-  --header:#003597; --header-ink:#ffffff; --header-dim:rgba(255,255,255,.62);
-  --done-bg:#eef4fd; --warn-bg:#fdeeee;
+  --bg:#ffffff; --ink:#222222; --body:#222222; --muted:#4e4e4e; --faint:#8b8b8b; --disabled:#bcbcbc;
+  --panel:#f5f5f5; --pill:#f4f4f4; --line:#ebebeb; --hair:#f0f0f0;
+  --solid:#222222; --on-solid:#ffffff;
   --font-ui:"Asta Sans","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --font-num:"Saira Semi Condensed","Asta Sans","Apple SD Gothic Neo",sans-serif;
 }
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --canvas:#0d111a; --surface:#161c29; --control:#1f2636;
-    --ink:#eef1f6; --body:#d3d8e1; --muted:#9aa3b2; --disabled:#6b7382;
-    --border:#2c3547; --hair:#232b3b;
-    --accent:#4c93ff; --accent-deep:#0b2a6b; --on-accent:#08111f;
-    --rise:#f0616a; --fall:#5aa2ff;
-    --header:#0b2052; --header-ink:#ffffff; --header-dim:rgba(255,255,255,.62);
-    --done-bg:#172742; --warn-bg:#3a1c20;
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --canvas:#0d111a; --surface:#161c29; --control:#1f2636;
-  --ink:#eef1f6; --body:#d3d8e1; --muted:#9aa3b2; --disabled:#6b7382;
-  --border:#2c3547; --hair:#232b3b;
-  --accent:#4c93ff; --accent-deep:#0b2a6b; --on-accent:#08111f;
-  --rise:#f0616a; --fall:#5aa2ff;
-  --header:#0b2052; --header-ink:#ffffff; --header-dim:rgba(255,255,255,.62);
-  --done-bg:#172742; --warn-bg:#3a1c20;
-  color-scheme:dark;
+  :root{--bg:#111111;--ink:#f2f2f2;--body:#e6e6e6;--muted:#a8a8a8;--faint:#7c7c7c;--disabled:#4d4d4d;
+    --panel:#1c1c1c;--pill:#232323;--line:#2b2b2b;--hair:#222222;--solid:#f2f2f2;--on-solid:#111111}
+  html{color-scheme:dark}
 }
 *{box-sizing:border-box}
-body{background:var(--canvas);color:var(--body);font-family:var(--font-ui);font-size:14px;line-height:21px;-webkit-text-size-adjust:100%}
-button,input,.txt{width:100%;height:42px;border:1px solid var(--border);background:var(--surface);padding:0 10px;font-size:16px;color:var(--ink);border-radius:0;min-width:0}
-.txt:focus{outline:0;border-color:var(--accent)}
-textarea{font:inherit;color:inherit}
+body{background:var(--bg);color:var(--body);font-family:var(--font-ui);font-size:15px;line-height:22px;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.num{font-family:var(--font-num);font-variant-numeric:tabular-nums;letter-spacing:.01em}
-
-/* 헤더 */
-.top{background:var(--header);color:var(--header-ink);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:14px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.top{background:var(--bg);padding-top:14px;padding-bottom:6px}
 .top .wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-.brand{font-size:18px;font-weight:800;line-height:24px;letter-spacing:-.01em}
-.brand small{display:block;font-size:12px;font-weight:400;color:var(--header-dim);line-height:18px}
-.sync{font-size:12px;color:var(--header-dim);text-align:right;line-height:18px}
-.tabs{background:var(--surface);border-bottom:1px solid var(--border)}
-.tabs .wrap{display:flex}
-.tab{flex:1;height:45px;background:transparent;border:0;border-bottom:3px solid transparent;font-size:16px;font-weight:500;color:var(--body);padding:0;border-radius:0}
-.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
-
-main{padding-block:12px 120px;display:flex;flex-direction:column;gap:10px}
-.panel{background:var(--surface);border:1px solid var(--hair)}
-.panel-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--hair)}
-.panel-h h2{margin:0;font-size:14px;font-weight:700;color:var(--ink)}
-.panel-b{padding:12px}
+.brand{font-size:24px;font-weight:800;line-height:30px;letter-spacing:-.03em;color:var(--ink)}
+.brand small{display:block;font-size:12px;font-weight:400;letter-spacing:0;color:var(--muted);line-height:18px}
+.sync{font-size:12px;color:var(--muted);text-align:right;line-height:18px;max-width:52%}
+.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:16;background:var(--bg)}
+.tabs .wrap{display:flex;gap:24px}
+.tab{height:44px;background:transparent;border:0;border-bottom:2px solid transparent;font-size:16px;font-weight:400;color:var(--ink);padding:0;border-radius:0}
+.tab[aria-selected="true"]{border-bottom-color:var(--ink);font-weight:700}
+main{padding-block:16px 128px;display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--bg);border-top:1px solid var(--line)}
+.panel-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 0 10px}
+.panel-h h2{margin:0;font-size:17px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+.panel-b{padding:0 0 16px}
 .sub{font-size:12px;color:var(--muted);line-height:18px}
-
-/* 날짜 줄 */
-.datebar{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.datebar b{font-size:16px;color:var(--ink);font-weight:700}
-
-/* 요약 4칸 */
-.ticker{display:grid;grid-template-columns:repeat(4,1fr)}
-.ticker div{padding:10px 8px 9px 12px;border-right:1px solid var(--hair);min-width:0}
-.ticker div:last-child{border-right:0}
+.datebar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:2px}
+.datebar b{font-size:20px;color:var(--ink);font-weight:800;letter-spacing:-.02em}
+.board{background:var(--panel);border-radius:16px;border:0}
+.ticker{display:grid;grid-template-columns:.75fr .7fr 1.45fr 1.1fr;column-gap:6px;padding:14px 18px 4px 4px}
+.ticker div{padding:0 0 0 14px;min-width:0}
 .ticker span{display:block;font-size:12px;color:var(--muted);line-height:16px}
-.ticker b{display:block;font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;line-height:28px;color:var(--ink);white-space:nowrap}
+.ticker b{display:block;font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:22px;font-weight:700;line-height:32px;color:var(--ink);white-space:nowrap}
 .ticker b i{font-style:normal;font-size:12px;font-weight:500;color:var(--muted);margin-left:2px}
-.clock{padding:10px 12px 12px;border-top:1px solid var(--hair);display:flex;flex-direction:column;gap:8px}
-.bar{height:6px;background:var(--control);position:relative}
-.bar i{position:absolute;inset:0 auto 0 0;background:var(--accent);width:0}
-.bar.over i{background:var(--rise)}
+.clock{padding:10px 18px 16px;display:flex;flex-direction:column;gap:10px}
+.bar{height:4px;background:var(--line);position:relative;border-radius:2px;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);width:0}
 .clock-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.over-msg{color:var(--rise);font-size:12px;line-height:18px;background:var(--warn-bg);padding:6px 8px}
-
-/* 버튼 */
-.btn{height:36px;padding:0 14px;border-radius:4px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);font-weight:700;font-size:14px;white-space:nowrap}
-.btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--border);font-weight:500}
-.chip{height:28px;padding:0 8px 1px;border-radius:4px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12px;white-space:nowrap}
-.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+.over-msg{color:var(--on-solid);background:var(--solid);font-size:13px;line-height:19px;padding:10px 12px;border-radius:10px;font-weight:500}
+.btn{height:42px;padding:0 18px;border-radius:10px;border:1px solid var(--solid);background:var(--solid);color:var(--on-solid);font-weight:700;font-size:14px;white-space:nowrap}
+.btn.ghost{background:var(--bg);color:var(--ink);border-color:var(--line);font-weight:500}
+.chip{height:30px;padding:0 12px;border-radius:30px;border:0;background:var(--pill);color:var(--muted);font-size:13px;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--solid);color:var(--on-solid);font-weight:700}
 .chip:disabled{color:var(--disabled);cursor:default}
+.chip.line{background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-
-/* 체크 줄 (스트레칭·유산소) */
-.line{display:flex;align-items:center;gap:10px;padding:10px 12px;width:100%;background:var(--surface);border:1px solid var(--hair);text-align:left;border-radius:0}
-.line .box{flex:none}
-.line b{color:var(--ink);font-weight:700}
-.box{width:28px;height:28px;border:1px solid var(--border);background:var(--surface);display:grid;place-items:center;font-family:var(--font-num);font-size:13px;font-weight:600;color:var(--ink)}
-.box.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-
-/* 종목 */
-.ex{background:var(--surface);border:1px solid var(--hair)}
-.ex.complete{background:var(--done-bg)}
-.ex-h{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;background:transparent;border:0;text-align:left;border-radius:0}
-.ex-h .no{flex:none}
+.line-item{display:flex;align-items:center;gap:12px;padding:14px 0;width:100%;background:transparent;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:left;border-radius:0}
+.line-item b{color:var(--ink);font-weight:700}
+.box{width:26px;height:26px;flex:none;border:1.5px solid var(--ink);border-radius:6px;background:var(--bg);display:grid;place-items:center;font-family:var(--font-num);font-size:13px;font-weight:700;color:var(--ink)}
+.box.on{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
+.list{display:flex;flex-direction:column}
+.ex{border-bottom:1px solid var(--line)}
+.ex:first-child{border-top:1px solid var(--ink)}
+.ex-h{display:flex;align-items:center;gap:12px;width:100%;padding:14px 0;background:transparent;border:0;text-align:left;border-radius:0}
 .ex-t{flex:1;min-width:0}
-.ex-t b{display:block;font-size:15px;font-weight:700;color:var(--ink);line-height:21px}
+.ex-t b{display:block;font-size:16px;font-weight:700;color:var(--ink);line-height:22px;letter-spacing:-.01em}
+.ex.complete .ex-t b{color:var(--faint);text-decoration:line-through;text-decoration-thickness:1px}
 .ex-t span{display:block;font-size:12px;color:var(--muted);line-height:17px;overflow-wrap:anywhere}
 .ex-r{flex:none;text-align:right;font-family:var(--font-num);font-variant-numeric:tabular-nums}
-.ex-r b{display:block;font-size:16px;font-weight:600;color:var(--ink);line-height:21px}
+.ex-r b{display:block;font-size:17px;font-weight:700;color:var(--ink);line-height:22px}
 .ex-r span{display:block;font-size:12px;line-height:17px;color:var(--muted)}
-.up{color:var(--rise)!important}.down{color:var(--fall)!important}
-.ex-b{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--hair);padding-top:10px}
-.set{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 64px;gap:6px;align-items:center}
-.field{display:flex;align-items:center;height:38px;border:1px solid var(--border);background:var(--surface);padding:0 8px;gap:4px;min-width:0}
-.field input{flex:1;min-width:0;width:100%;border:0;background:transparent;outline:0;font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:17px;font-weight:600;color:var(--ink);text-align:right;padding:0}
+.up{color:var(--ink)!important;font-weight:700}.down{color:var(--faint)!important}
+.ex-b{padding:0 0 16px;display:flex;flex-direction:column;gap:8px}
+.set{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) 66px;gap:8px;align-items:center}
+.field{display:flex;align-items:center;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 10px;gap:4px;min-width:0}
+.field input{flex:1;min-width:0;width:100%;border:0;background:transparent;outline:0;font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:19px;font-weight:700;color:var(--ink);text-align:right;padding:0}
 .field input::placeholder{color:var(--disabled);font-weight:500}
-.field:focus-within{border-color:var(--accent)}
+.field:focus-within{border-color:var(--ink)}
 .field span{font-size:12px;color:var(--muted);flex:none}
-.set.done .field{background:var(--control)}
-.ok{height:38px;border-radius:4px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:13px;font-weight:700;padding:0}
-.ok.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.set.done .field{background:var(--panel);border-color:var(--panel)}
+.ok{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;font-weight:700;padding:0}
+.ok.on{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
 .ex-f{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.note{font-size:12px;color:var(--muted);line-height:18px}
-
-.txt{width:100%;height:42px;border:1px solid var(--border);background:var(--surface);padding:0 10px;font-size:16px;color:var(--ink);border-radius:0;min-width:0}
-.txt:focus{outline:0;border-color:var(--accent)}
-textarea{width:100%;min-height:64px;border:1px solid var(--border);background:var(--surface);padding:8px;font-size:16px;line-height:22px;border-radius:0;resize:vertical;color:var(--ink)}
-
-/* 기록 */
-.stats{display:grid;grid-template-columns:repeat(3,1fr)}
-.stats div{padding:10px 12px;border-right:1px solid var(--hair)}
-.stats div:last-child{border-right:0}
+.note{font-size:13px;color:var(--muted);line-height:20px}
+textarea,.txt{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:16px;min-width:0}
+textarea{min-height:72px;padding:10px 12px;line-height:22px;resize:vertical}
+.txt{height:44px;padding:0 12px}
+textarea:focus,.txt:focus{outline:0;border-color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:14px 4px}
+.stats div{padding:0 0 0 14px}
 .stats span{display:block;font-size:12px;color:var(--muted);line-height:16px}
-.stats b{font-family:var(--font-num);font-size:24px;font-weight:600;color:var(--ink);line-height:30px}
+.stats b{font-family:var(--font-num);font-size:26px;font-weight:700;color:var(--ink);line-height:34px}
 .stats b i{font-style:normal;font-size:12px;color:var(--muted);font-weight:500;margin-left:2px}
-.pg{width:28px;height:28px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12px;padding:0;border-radius:0}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.pg{width:30px;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:14px;padding:0}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .cal .dow{font-size:12px;color:var(--muted);text-align:center;line-height:20px}
-.cal button{aspect-ratio:1;max-width:100%;border:1px solid var(--hair);background:var(--surface);color:var(--ink);font-family:var(--font-num);font-size:14px;font-weight:500;padding:0;border-radius:0}
-.cal button.did{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
-.cal button.today{border:2px solid var(--ink)}
-.cal button.sel{outline:2px solid var(--accent);outline-offset:1px}
-.cal button.future{color:var(--disabled)}
+.cal button{aspect-ratio:1;max-width:100%;border:0;background:var(--pill);color:var(--ink);font-family:var(--font-num);font-size:15px;font-weight:600;padding:0;border-radius:50%}
+.cal button.did{background:var(--solid);color:var(--on-solid);font-weight:700}
+.cal button.today{box-shadow:inset 0 0 0 2px var(--ink)}
+.cal button.did.today{box-shadow:inset 0 0 0 2px var(--bg),0 0 0 2px var(--ink)}
+.cal button.sel{outline:2px solid var(--ink);outline-offset:2px}
+.cal button.future{background:transparent;color:var(--disabled)}
 .tblwrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th{font-size:12px;font-weight:400;color:var(--muted);text-align:right;padding:6px 8px;border-bottom:1px solid var(--hair);white-space:nowrap}
-td{padding:8px;border-bottom:1px solid var(--hair);text-align:right;white-space:nowrap;font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink)}
-th:first-child,td:first-child{text-align:left;font-family:var(--font-ui);white-space:normal}
-tr:last-child td{border-bottom:0}
+th{font-size:12px;font-weight:400;color:var(--muted);text-align:right;padding:8px 6px;border-bottom:1px solid var(--ink);white-space:nowrap}
+td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:15px;font-weight:600;color:var(--ink)}
+th:first-child,td:first-child{text-align:left;font-family:var(--font-ui);font-weight:500;white-space:normal;padding-left:0}
 .dl{display:flex;flex-direction:column}
-.dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--hair)}
+.dl div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
 .dl div:last-child{border-bottom:0}
 .dl span:first-child{color:var(--ink);font-weight:500}
-.dl span:last-child{font-family:var(--font-num);font-variant-numeric:tabular-nums;text-align:right;color:var(--body)}
-
-/* 프로그램 */
+.dl span:last-child{font-family:var(--font-num);font-variant-numeric:tabular-nums;text-align:right;color:var(--ink);font-weight:600}
 .rules{margin:0;padding:0;list-style:none}
-.rules li{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--hair)}
+.rules li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}
 .rules li:last-child{border-bottom:0}
-.rules b{font-family:var(--font-num);font-size:15px;font-weight:600;color:var(--ink);white-space:nowrap}
-.seg{display:flex;flex-direction:column;gap:6px}
-.seg + .seg{margin-top:12px}
-.seg label{font-size:12px;color:var(--muted)}
-a{color:var(--accent)}
-.today-pick{color:var(--accent);font-weight:700}
-
-/* 쉬는 시간 바 */
-.rest{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--header);color:var(--header-ink);padding-top:10px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
-.rest .wrap{display:flex;align-items:center;gap:12px}
-.rest .t{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:32px;font-weight:700;line-height:36px;min-width:3ch}
-.rest .l{flex:1;min-width:0;font-size:13px;line-height:18px}
-.rest .l small{display:block;color:var(--header-dim);font-size:12px}
-.rest button{height:32px;padding:0 12px;border-radius:4px;border:1px solid var(--header-dim);background:transparent;color:var(--header-ink);font-size:13px}
-.rest.end{background:var(--rise)}
-@media (max-width:360px){.ticker b{font-size:19px}.set{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 54px}}
+.rules b{font-family:var(--font-num);font-size:16px;font-weight:700;color:var(--ink);white-space:nowrap}
+.seg{display:flex;flex-direction:column;gap:8px}
+.seg + .seg{margin-top:16px}
+.seg label{font-size:13px;color:var(--muted)}
+a{color:var(--ink);text-underline-offset:3px}
+.today-pick{color:var(--ink);font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.steps{margin:0 0 4px;padding-left:18px;font-size:13px;line-height:21px;color:var(--muted)}
+.steps b{color:var(--ink)}
+.rest{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--solid);color:var(--on-solid);padding-top:12px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
+.rest .wrap{display:flex;align-items:center;gap:14px}
+.rest .t{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:36px;font-weight:700;line-height:40px;min-width:2.2ch}
+.rest .l{flex:1;min-width:0;font-size:14px;line-height:19px;font-weight:600}
+.rest .l small{display:block;opacity:.7;font-size:12px;font-weight:400}
+.rest button{height:34px;padding:0 14px;border-radius:30px;border:1px solid currentColor;background:transparent;color:inherit;font-size:13px}
+.rest.end{background:var(--bg);color:var(--ink);border-top:2px solid var(--ink)}
+.sheet{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.45)}
+.sheet-c{background:var(--bg);border-radius:16px 16px 0 0;max-height:92vh;overflow:auto;padding-top:8px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
+.sheet-c .wrap{display:flex;flex-direction:column;gap:12px}
+.sheet-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-top:10px}
+.sheet-h h3{margin:0;font-size:19px;font-weight:800;color:var(--ink);letter-spacing:-.02em;line-height:26px}
+.sheet-h span{display:block;font-size:12px;color:var(--muted);font-weight:400;letter-spacing:0}
+.x{width:36px;height:36px;flex:none;border:0;border-radius:50%;background:var(--pill);color:var(--ink);font-size:18px;padding:0}
+.vid{position:relative;width:100%;aspect-ratio:16/9;max-width:100%;background:#000;border-radius:10px;overflow:hidden}
+.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cues{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
+.cues li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:21px;color:var(--ink)}
+.cues li:last-child{border-bottom:0}
+.cues li b{font-family:var(--font-num);font-weight:700;flex:none;width:14px}
+@media (max-width:360px){.ticker b{font-size:20px}.set{grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) 56px}}
 </style>
 </head>
 <body>
@@ -203,6 +177,7 @@ a{color:var(--accent)}
   <button class="tab" role="tab" data-tab="prog" id="tab-prog">프로그램</button>
 </div></nav>
 <main class="wrap" id="main"></main>
+<div class="sheet" id="sheet" hidden data-a="closeform"><div class="sheet-c" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><div class="wrap" id="sheet-b"></div></div></div>
 <div class="rest" id="rest" hidden><div class="wrap">
   <div class="t" id="rest-t">30</div>
   <div class="l"><span id="rest-l">쉬는 시간</span><small id="rest-s"></small></div>
@@ -225,6 +200,28 @@ var PARTS={
   arm:{n:"팔",s:"이두·삼두를 번갈아",v:[{id:"curl",n:"스탠딩 바벨 컬",t:"이두 · 손목이 불편하면 EZ바"},{id:"pushdown",n:"케이블 로프 익스텐션",t:"삼두"}]},
   abs:{n:"복근",s:"",v:[{id:"crunch",n:"크런치",t:""}]}
 };
+var CLIP={squat:[156,168],legpress:[168,185],lunge:[185,222],calf:[226,234],legcurl:[234,249],rdl:[249,264],backext:[264,285],latpull:[285,294],bbrow:[294,309],bench:[316,324],fly:[324,333],military:[352,360],sideraise:[360,371],rearraise:[371,393],curl:[393,417],pushdown:[417,431],crunch:[431,444],hipsquat:[510,530]};
+var CUES={
+  squat:["발은 어깨너비, 발끝은 살짝 바깥","무릎은 발끝과 같은 방향으로","허리를 편 채 엉덩이를 뒤로 빼며 앉기"],
+  legpress:["허리와 엉덩이를 등받이에 붙이기","무릎이 안으로 모이지 않게","다 펴도 무릎을 끝까지 잠그지 않기"],
+  lunge:["상체는 세우고 시선은 앞으로","앞무릎이 발끝 방향을 따라가게","뒷무릎이 바닥 가까이 내려가도록 수직으로"],
+  calf:["발 앞꿈치로 서서 뒤꿈치를 깊게 내리기","맨 위에서 1초 버티기","반동 없이 천천히"],
+  legcurl:["골반을 패드에 붙인 채 고정","끝까지 당긴 뒤 천천히 내리기","엉덩이가 들리지 않게"],
+  hipsquat:["엉덩이를 뒤로 크게 빼며 앉기","일어설 때 엉덩이에 힘을 주며 밀기","허리는 끝까지 편 채로"],
+  rdl:["무릎은 살짝만 굽히고 고정","바는 다리에 붙여 내리기","허리를 편 채 엉덩이를 뒤로 접기"],
+  backext:["골반 높이에 패드를 맞추기","몸이 일직선이 될 때까지만 올라오기","허리를 과하게 젖히지 않기"],
+  latpull:["가슴을 펴고 바를 쇄골 쪽으로","팔이 아니라 팔꿈치를 아래로 당기는 느낌","올릴 때 천천히 버티기"],
+  bbrow:["허리를 편 채 상체를 숙여 고정","바를 배꼽 쪽으로 당기기","반동으로 상체를 세우지 않기"],
+  bench:["견갑을 모으고 가슴을 들기","바는 가슴 중앙으로 천천히 내리기","손목은 꺾지 말고 바 아래로 세우기"],
+  fly:["팔꿈치를 살짝 굽힌 각도 유지","가슴이 늘어나는 만큼만 벌리기","끌어안듯 가운데로 모으기"],
+  military:["복근과 엉덩이에 힘을 주고 서기","바는 얼굴 앞을 지나 머리 위로","허리를 젖혀 밀지 않기"],
+  sideraise:["팔꿈치를 살짝 굽혀 옆으로 들기","어깨 높이까지만","승모근으로 으쓱하지 않기"],
+  rearraise:["상체를 숙이고 허리는 편 채","팔을 옆으로 벌려 어깨 뒤쪽으로","반동 없이 가볍게"],
+  curl:["팔꿈치를 옆구리에 고정","몸을 흔들지 않고 들기","손목이 불편하면 EZ바로"],
+  pushdown:["팔꿈치를 몸 옆에 고정","끝에서 로프를 양옆으로 벌리기","돌아갈 때 천천히"],
+  crunch:["허리는 바닥에 붙인 채","명치를 배꼽 쪽으로 말아 올리기","목을 손으로 당기지 않기"]
+};
+function clipLabel(id){var c=CLIP[id];if(!c)return "";return Math.floor(c[0]/60)+":"+pad(c[0]%60)}
 var ORDER={m:["quad","calf","ham","low","lat","chest","shoulder","arm","abs"],f:["quad","ham","glute","low","lat","chest","shoulder","arm","abs"]};
 var LS="mubunhal-routine-v1", HOUR=3600000;
 
@@ -356,7 +353,7 @@ function renderToday(){
   for(var i=0;i<o.length;i++){var e0=viewEx(date,o[i]);if(doneSets(e0).length<e0.sets.length){firstOpen=o[i];break}}
   var el=elapsed(day),over=el>HOUR;
   var h='<div class="datebar"><b>'+esc(nice(date))+(isToday?" · 오늘":"")+'</b>'+(isToday?"":'<button class="chip" data-a="gotoday">오늘로 돌아가기</button>')+'</div>';
-  h+='<section class="panel"><div class="ticker">'
+  h+='<section class="board"><div class="ticker">'
     +'<div><span>종목</span><b id="s-ex">'+sm.ex+'<i>/ '+sm.total+'</i></b></div>'
     +'<div><span>세트</span><b id="s-set">'+sm.sets+'</b></div>'
     +'<div><span>볼륨</span><b id="s-vol">'+fmt(sm.vol)+'<i>kg</i></b></div>'
@@ -370,8 +367,9 @@ function renderToday(){
   }
   h+='</div><div class="over-msg" id="over"'+(over&&!day.end?"":" hidden")+'>1시간이 지났어요. 남은 종목이 있어도 여기서 멈추는 게 이 프로그램의 규칙이에요.</div></div></section>';
 
-  h+='<button class="line" data-a="flag" data-k="stretch"><span class="box'+(day.stretch?" on":"")+'">'+(day.stretch?"✓":"")+'</span><span><b>스트레칭 5분</b><span class="sub"> · 운동 시간 60분에 포함돼요</span></span></button>';
+  h+='<button class="line-item" data-a="flag" data-k="stretch"><span class="box'+(day.stretch?" on":"")+'">'+(day.stretch?"✓":"")+'</span><span><b>스트레칭 5분</b><span class="sub"> · 운동 시간 60분에 포함돼요</span></span></button>';
 
+  h+='<div class="list">';
   o.forEach(function(part,idx){
     var P=PARTS[part],e=viewEx(date,part),V=variant(part,e.v),ds=doneSets(e),complete=ds.length>0&&ds.length===e.sets.length;
     var prev=lastBefore(date,part,e.v),tw=topW(e),pw=prev?topW(prev.e):null,open=isOpen(date,part,firstOpen);
@@ -394,7 +392,7 @@ function renderToday(){
           +'<label class="field"><input id="r-'+part+'-'+i+'" inputmode="numeric" autocomplete="off" data-f="r" data-p="'+part+'" data-i="'+i+'" value="'+(s.r!=null?s.r:"")+'" placeholder="'+(hn.r!=null?hn.r:"10–15")+'" aria-label="'+(i+1)+'세트 횟수"><span>회</span></label>'
           +'<button class="ok'+(s.d?" on":"")+'" data-a="check" data-p="'+part+'" data-i="'+i+'">'+(s.d?"완료 ✓":"완료")+'</button></div>';
       });
-      h+='<div class="ex-f">'
+      h+='<div class="ex-f"><button class="chip line" data-a="form" data-v="'+e.v+'">▶ 자세 보기</button>'
         +'<button class="chip" data-a="adj" data-p="'+part+'" data-d="-2.5">−2.5kg</button>'
         +'<button class="chip" data-a="adj" data-p="'+part+'" data-d="2.5">+2.5kg</button>'
         +'<button class="chip" data-a="reps" data-p="'+part+'" data-d="10">10회</button>'
@@ -408,8 +406,9 @@ function renderToday(){
     }
     h+='</section>';
   });
+  h+='</div>';
 
-  if(goal==="cut")h+='<button class="line" data-a="flag" data-k="cardio"><span class="box'+(day.cardio?" on":"")+'">'+(day.cardio?"✓":"")+'</span><span><b>유산소 30분</b><span class="sub"> · 웨이트를 1시간 안에 끝낸 뒤</span></span></button>';
+  if(goal==="cut")h+='<button class="line-item" data-a="flag" data-k="cardio"><span class="box'+(day.cardio?" on":"")+'">'+(day.cardio?"✓":"")+'</span><span><b>유산소 30분</b><span class="sub"> · 웨이트를 1시간 안에 끝낸 뒤</span></span></button>';
   h+='<section class="panel"><div class="panel-h"><h2>메모</h2></div><div class="panel-b"><textarea id="memo" data-f="memo" placeholder="컨디션, 자극이 잘 온 종목, 다음에 올릴 무게">'+esc(day.memo||"")+'</textarea></div></section>';
   return h;
 }
@@ -424,7 +423,7 @@ function renderLog(){
   var t=today(),did=Object.keys(state.days).filter(function(k){return dayDid(state.days[k])}).sort();
   var ws=ymd(weekStart(new Date())),mo=t.slice(0,7);
   var wk=did.filter(function(k){return k>=ws&&k<=t}).length,mn=did.filter(function(k){return k.slice(0,7)===mo}).length;
-  var h='<section class="panel"><div class="stats">'
+  var h='<section class="board"><div class="stats">'
     +'<div><span>이번 주</span><b>'+wk+'<i>/ 3회</i></b></div>'
     +'<div><span>이번 달</span><b>'+mn+'<i>회</i></b></div>'
     +'<div><span>누적</span><b>'+did.length+'<i>회</i></b></div></div></section>';
@@ -479,12 +478,14 @@ function renderProg(){
     +'<button class="chip" data-a="set" data-k="goal" data-v="gain" aria-pressed="'+(s.goal==="gain")+'">근육 증가</button>'
     +'<button class="chip" data-a="set" data-k="goal" data-v="cut" aria-pressed="'+(s.goal==="cut")+'">지방 감량 (유산소 30분 추가)</button></div></div>'
     +'</div></section>';
-  h+='<section class="panel"><div class="panel-h"><h2>노션 연결</h2><span class="sub">'+(linked()?"연결됨":"연결 안 됨")+'</span></div><div class="panel-b">'
-    +'<div class="seg"><label for="cfg-url">중계 주소 (Apps Script 웹 앱 URL)</label><input class="txt" id="cfg-url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(cfg.url)+'"></div>'
-    +'<div class="seg"><label for="cfg-key">비밀 키</label><input class="txt" id="cfg-key" type="password" autocomplete="off" value="'+esc(cfg.key)+'"></div>'
-    +'<div class="chips" style="margin-top:12px"><button class="btn" data-a="cfgsave">저장하고 연결 확인</button>'
+  h+='<section class="panel"><div class="panel-h"><h2>노션 연결</h2><span class="sub">'+(linked()?"연결됨":"연결 안 됨")+'</span></div><div class="panel-b">';
+  if(!linked())h+='<ol class="steps"><li><b>중계 코드 복사</b>를 눌러요</li><li>script.google.com 새 프로젝트에 붙여 넣고 <b>배포 → 새 배포 → 웹 앱</b>(실행: 나, 액세스: 모든 사용자)</li><li>배포된 주소를 열어 노션 토큰과 페이지 링크를 넣으면 <b>연결 코드</b>가 나와요</li><li>아래 칸에 연결 코드를 붙여 넣어요</li></ol>'
+    +'<div class="chips" style="margin:8px 0 14px"><button class="chip line" data-a="copyrelay">중계 코드 복사</button><a class="chip line" style="display:inline-flex;align-items:center;text-decoration:none" href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Apps Script 열기</a></div>';
+  h+='<div class="seg"><label for="cfg-code">연결 코드</label><input class="txt" id="cfg-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="중계 설정 화면에서 받은 코드" value="'+(linked()?"●●●●●●●●":"")+'"></div>'
+    +'<textarea id="relay-src" readonly hidden style="margin-top:10px;height:120px;font-size:12px"></textarea>'
+    +'<div class="chips" style="margin-top:12px"><button class="btn" data-a="cfgsave">'+(linked()?"다시 연결":"연결하기")+'</button>'
     +(linked()?'<button class="btn ghost" data-a="pushall">밀린 기록 보내기</button><button class="btn ghost" data-a="pull">노션에서 불러오기</button>':"")+'</div>'
-    +(ui.msg?'<p class="note" style="margin:10px 0 0">'+esc(ui.msg)+'</p>':'<p class="note" style="margin:10px 0 0">기록은 먼저 이 폰에 저장되고, 연결하면 운동한 날마다 노션 「운동 기록」에 한 줄씩 쌓여요. 주소와 키는 이 폰에만 보관해요.</p>')
+    +'<p class="note" id="cfg-msg" style="margin:10px 0 0">'+esc(ui.msg||"기록은 먼저 이 폰에 저장되고, 연결하면 운동한 날마다 노션 「운동 기록」에 한 줄씩 쌓여요. 연결 코드는 이 폰에만 보관해요.")+'</p>'
     +'</div></section>';
   h+='<section class="panel"><div class="panel-h"><h2>운동 규칙</h2></div><div class="panel-b"><ul class="rules">'
     +'<li><span>종목당 세트</span><b>3–4세트</b></li>'
@@ -493,13 +494,13 @@ function renderProg(){
     +'<li><span>종목 사이 휴식</span><b>1분</b></li>'
     +'<li><span>총 운동 시간 (스트레칭 5분 포함)</span><b>최대 60분</b></li>'
     +(s.goal==="cut"?'<li><span>웨이트 뒤 유산소</span><b>30분</b></li>':"")
-    +'</ul><p class="note" style="margin:8px 0 0">1시간이 지나면 종목이 남아도 그 자리에서 끝내요. 시간을 정해 두고 몰아붙이는 게 무분할의 핵심이에요. 주 3회 안팎으로 운동하는 사람에게 맞는 방식이에요.</p></div></section>';
+    +'</ul><p class="note" style="margin:8px 0 0">1시간이 지나면 종목이 남아도 그 자리에서 끝내요. 시간을 정해 두고 몰아붙이는 게 무분할의 핵심이에요. 일주일에 3회 이하로 운동하거나, 오늘 한 부위를 다음 날 다시 해도 무리 없는 강도로 운동하는 사람에게 추천하는 방식이에요.</p></div></section>';
   h+='<section class="panel"><div class="panel-h"><h2>부위 순서와 돌려 하는 종목</h2></div><div class="tblwrap"><table><thead><tr><th>부위</th><th style="text-align:left">종목 (하루에 하나)</th></tr></thead><tbody>';
   o.forEach(function(p,i){var pick=planVariant(t,p);
     h+='<tr><td><span class="num">'+(i+1)+'</span> '+esc(PARTS[p].n)+'</td><td style="text-align:left;white-space:normal;font-family:var(--font-ui)">'
       +PARTS[p].v.map(function(v){return '<span'+(v.id===pick?' class="today-pick"':"")+'>'+esc(v.n)+'</span>'}).join(" → ")+'</td></tr>'});
   h+='</tbody></table></div><div class="panel-b note">파란 글씨가 오늘 차례예요. 지난번에 한 종목 다음 것으로 자동으로 넘어가고, 운동 탭에서 직접 바꿀 수도 있어요. 추천 종목이 어려우면 같은 부위에 자극이 오는 다른 종목으로 바꿔도 돼요.</div></section>';
-  h+='<section class="panel"><div class="panel-b note">양선수의 온라인PT 「무분할 프로그램」 영상 내용을 정리했어요. 자세 설명은 영상에서 확인하세요.<br><a href="'+VIDEO+'" target="_blank" rel="noopener">유튜브에서 원본 영상 보기</a></div></section>';
+  h+='<section class="panel"><div class="panel-b note">양선수의 온라인PT 「무분할 프로그램」 영상 내용을 정리했어요. 종목마다 ▶ 자세 보기를 누르면 영상의 그 시연 구간이 바로 재생돼요.<br><a href="'+VIDEO+'" target="_blank" rel="noopener">유튜브에서 원본 영상 보기</a></div></section>';
   return h;
 }
 
@@ -529,6 +530,20 @@ function tick(){
     if(left<-8)ui.rest=null;
   }
 }
+
+/* ---------- 자세 보기 ---------- */
+function findVariant(id){for(var p in PARTS){var vs=PARTS[p].v;for(var i=0;i<vs.length;i++)if(vs[i].id===id)return {p:p,v:vs[i]}}return null}
+function openForm(id){
+  var f=findVariant(id),c=CLIP[id];if(!f||!c)return;var cues=CUES[id]||[];
+  var src="https://www.youtube-nocookie.com/embed/kc4pHXS8S3g?start="+c[0]+"&end="+c[1]+"&autoplay=1&playsinline=1&rel=0";
+  var h='<div class="sheet-h"><h3 id="sheet-t">'+esc(f.v.n)+'<span>'+esc(PARTS[f.p].n)+' · 영상 '+clipLabel(id)+'부터 시연</span></h3><button class="x" data-a="closeform" aria-label="닫기">✕</button></div>'
+    +'<div class="vid"><iframe src="'+src+'" title="'+esc(f.v.n)+' 시연" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>'
+    +'<div><div class="sub" style="margin-bottom:2px">기본 자세 포인트</div><ul class="cues">'+cues.map(function(t,i){return '<li><b>'+(i+1)+'</b><span>'+esc(t)+'</span></li>'}).join("")+'</ul></div>'
+    +'<p class="note" style="margin:0">영상: 양선수의 온라인PT 「무분할 프로그램」. 신호가 없으면 재생되지 않아요. <a href="https://www.youtube.com/watch?v=kc4pHXS8S3g&amp;t='+c[0]+'s" target="_blank" rel="noopener">유튜브에서 보기</a></p>';
+  $("sheet-b").innerHTML=h;$("sheet").hidden=false;document.body.style.overflow="hidden";
+}
+function closeForm(){$("sheet").hidden=true;$("sheet-b").innerHTML="";document.body.style.overflow=""}
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("sheet").hidden)closeForm()});
 
 /* ---------- 동작 ---------- */
 function act(a,d){
@@ -574,11 +589,26 @@ function act(a,d){
   else if(a==="opendate"){ui.date=d.k;ui.tab="today";window.scrollTo(0,0)}
   else if(a==="set"){state.settings[d.k]=d.v;state.settings.u=Date.now();save("settings")}
   else if(a==="cfgsave"){
-    cfg={url:$("cfg-url").value.trim(),key:$("cfg-key").value.trim()};
-    try{localStorage.setItem(CFG_KEY,JSON.stringify(cfg))}catch(e){}
-    if(!linked()){ui.msg="주소와 키를 모두 넣어 주세요.";}
-    else{ui.msg="연결 확인 중…";ping().then(function(){ui.msg="연결됐어요. 밀린 기록을 노션으로 보냅니다.";return pushAll()},function(e){ui.msg="연결하지 못했어요: "+(e&&e.message||e)}).then(done)}
+    var raw=$("cfg-code").value.trim(),nc=null;
+    if(raw&&raw.indexOf("●")<0){try{var s=raw.replace(/\s/g,"").replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";var o=JSON.parse(atob(s));
+      if(o&&typeof o.u==="string"&&/^https:\/\/script\.google\.com\//.test(o.u)&&o.k)nc={url:o.u,key:String(o.k)}}catch(x){}}
+    else if(linked())nc=cfg;
+    if(!nc){ui.msg="연결 코드를 알아보지 못했어요. 중계 설정 화면의 코드를 처음부터 끝까지 그대로 붙여 넣어 주세요.";}
+    else{cfg=nc;try{localStorage.setItem(CFG_KEY,JSON.stringify(cfg))}catch(e){}
+      ui.msg="연결 확인 중…";
+      ping().then(function(){ui.msg="연결됐어요. 밀린 기록을 노션으로 보내는 중…";return pushAll().then(function(){var n=pendingDates().length;ui.msg=n?"연결됐어요. 못 보낸 기록이 "+n+"일 남았어요"+(lastErr?": "+lastErr:""):"연결됐어요. 운동 기록이 노션 「운동 기록」에 쌓여요."})},
+        function(e){ui.msg="연결하지 못했어요: "+(e&&e.message||e)}).then(done)}
   }
+  else if(a==="copyrelay"){
+    var say=function(t){ui.msg=t;var m=$("cfg-msg");if(m)m.textContent=t};
+    fetch("relay.gs",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+      return navigator.clipboard.writeText(t).then(function(){say("중계 코드를 복사했어요. Apps Script 편집기의 기존 내용을 지우고 붙여 넣으세요.")},function(){
+        var ta=$("relay-src");ta.hidden=false;ta.value=t;ta.focus();ta.select();say("자동 복사가 막혔어요. 위 칸의 코드를 전체 선택해 복사하세요.")})
+    }).catch(function(){say("중계 코드를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.")});
+    return;
+  }
+  else if(a==="form"){openForm(d.v);return}
+  else if(a==="closeform"){closeForm();return}
   else if(a==="pushall"){ui.msg="보내는 중…";pushAll().then(function(){var n=pendingDates().length;ui.msg=n?"못 보낸 기록이 "+n+"일 남았어요"+(lastErr?": "+lastErr:""):"모두 노션에 보냈어요."}).then(done)}
   else if(a==="pull"){ui.msg="불러오는 중…";pull().then(function(n){ui.msg="노션에서 "+n+"일치 기록을 가져왔어요."},function(e){ui.msg="불러오지 못했어요: "+(e&&e.message||e)}).then(done)}
   render(true);tick();
@@ -586,7 +616,7 @@ function act(a,d){
 document.addEventListener("click",function(ev){
   var t=ev.target.closest("[data-tab]");
   if(t){ui.tab=t.dataset.tab;if(ui.tab==="log"){ui.sel=ui.sel||today()}render(true);return}
-  var b=ev.target.closest("[data-a]");if(b&&!b.disabled)act(b.dataset.a,b.dataset);
+  var b=ev.target.closest("[data-a]");if(b&&b.id==="sheet"&&ev.target!==b)return;if(b&&!b.disabled)act(b.dataset.a,b.dataset);
 });
 $("main").addEventListener("input",function(ev){
   var el=ev.target,f=el.dataset.f;if(!f)return;var date=ui.date;
